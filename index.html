@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<meta name="theme-color" content="#15100d" />
+<title>PITIZZA · Teleprompter 🍕</title>
+<!--
+  Teleprompter PITIZZA — arquivo único, funciona offline.
+  Abra em qualquer navegador (tablet, celular, notebook), posicione perto da câmera e grave.
+  Desenvolvido por VEX CODE · https://vexcode.com.br
+-->
+<style>
+  :root{
+    --bg:#15100d;          /* near-black quente (interior do forno) */
+    --bg-2:#1d1612;
+    --card:#221a15;
+    --card-2:#2a201a;
+    --line:#33271f;
+    --text:#f7ece2;        /* off-white quente */
+    --muted:#a8917f;
+    --heat-1:#ff5722;      /* brasa */
+    --heat-2:#ff9244;      /* chama */
+    --ember:#ff6a2b;
+    --ok:#3ad29f;
+    --radius:16px;
+    --pp-bg:#000;          /* superfície de leitura: preto puro */
+    --pp-text:#ffffff;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overscroll-behavior:none;
+  }
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  .screen{position:fixed;inset:0;display:none}
+  .screen.active{display:block}
+
+  /* ============ SETUP ============ */
+  #setup{overflow-y:auto;padding:28px 18px 48px}
+  .wrap{max-width:680px;margin:0 auto}
+  .brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:8px 0 4px}
+  .brand .mark{
+    font-size:clamp(34px,9vw,52px);font-weight:900;letter-spacing:-1.5px;line-height:.9;
+    background:linear-gradient(95deg,var(--heat-2),var(--heat-1) 60%,#ff3d2e);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .brand .sub{font-size:clamp(14px,3.4vw,18px);font-weight:600;color:var(--muted);letter-spacing:.5px;text-transform:uppercase}
+  .tagline{color:var(--muted);font-size:15px;margin:2px 0 24px}
+  .tagline b{color:var(--text);font-weight:600}
+
+  .field{margin-bottom:18px}
+  .field > label{display:block;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px}
+  select,textarea{
+    width:100%;background:var(--card);color:var(--text);border:1px solid var(--line);
+    border-radius:var(--radius);padding:14px 16px;font-size:16px;outline:none;
+  }
+  select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23a8917f' stroke-width='2'><path d='M5 8l5 5 5-5'/></svg>");background-repeat:no-repeat;background-position:right 14px center;padding-right:44px}
+  select:focus,textarea:focus{border-color:var(--ember);box-shadow:0 0 0 3px rgba(255,106,43,.18)}
+  textarea{min-height:160px;line-height:1.6;resize:vertical;white-space:pre-wrap}
+
+  .settings{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:520px){.settings{grid-template-columns:1fr}}
+  .ctl{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+  .ctl .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .ctl .name{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+  .ctl .val{font-size:14px;font-weight:700;color:var(--ember);font-variant-numeric:tabular-nums}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:99px;margin-top:14px;
+    background:linear-gradient(90deg,var(--heat-1),var(--heat-2));outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:26px;height:26px;border-radius:50%;
+    background:#fff;border:3px solid var(--heat-1);box-shadow:0 2px 6px rgba(0,0,0,.5);cursor:pointer}
+  input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--heat-1);cursor:pointer}
+
+  .toggle{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:2px}
+  .switch{position:relative;width:52px;height:30px;border-radius:99px;background:#3a2c23;transition:background .2s;flex:none}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+  .switch.on{background:linear-gradient(90deg,var(--heat-1),var(--heat-2))}
+  .switch.on::after{transform:translateX(22px)}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:8px;line-height:1.5}
+  .hidden{display:none!important}
+  .chips{display:flex;gap:8px;margin-top:12px}
+  .chip{flex:1;padding:11px;border-radius:12px;background:var(--card-2);border:1px solid var(--line);color:var(--muted);font-weight:700;font-size:14px}
+  .chip.on{background:linear-gradient(95deg,var(--heat-1),var(--heat-2));color:#1a0f08;border-color:transparent}
+
+  .start{
+    width:100%;margin-top:24px;padding:20px;border-radius:var(--radius);
+    background:linear-gradient(95deg,var(--heat-1),var(--heat-2));color:#1a0f08;
+    font-size:20px;font-weight:800;letter-spacing:.3px;
+    box-shadow:0 10px 30px -8px rgba(255,87,34,.6);transition:transform .08s,box-shadow .2s;
+  }
+  .start:active{transform:translateY(2px) scale(.99)}
+  .start .k{display:block;font-size:12.5px;font-weight:600;opacity:.8;margin-top:3px;letter-spacing:.2px}
+
+  details.help{margin-top:26px;border-top:1px solid var(--line);padding-top:18px}
+  details.help summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--muted);list-style:none}
+  details.help summary::-webkit-details-marker{display:none}
+  details.help summary::before{content:"❔ ";}
+  details.help[open] summary{color:var(--text)}
+  details.help ol{margin:14px 0 0;padding-left:20px;color:var(--muted);font-size:14px;line-height:1.7}
+  details.help b{color:var(--text)}
+  .foot{margin-top:30px;text-align:center;color:#6b574a;font-size:12px}
+
+  /* ============ PROMPTER ============ */
+  #prompter{background:var(--pp-bg)}
+  #cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;display:none;background:#000}
+  #cam.on{display:block}
+  #cam.flip{transform:scaleX(-1)}
+  #scrim{position:absolute;inset:0;z-index:1;display:none;background:rgba(0,0,0,.5)}
+  #scrim.on{display:block}
+  #ppViewport{position:absolute;inset:0;overflow:hidden;z-index:2}
+  #ppScroller{will-change:transform}
+  #ppText{
+    max-width:86%;margin:0 auto;padding:42vh 0 64vh;
+    text-align:center;color:var(--pp-text);
+    font-size:52px;line-height:1.45;font-weight:600;white-space:pre-wrap;
+    text-wrap:balance;
+  }
+  #ppText.mirror{transform:scaleX(-1)}
+
+  /* linha-guia (assinatura): "câmera aqui" na altura do olhar */
+  #guide{position:absolute;left:0;right:0;top:38%;pointer-events:none;z-index:5}
+  #guide .bar{height:2px;background:linear-gradient(90deg,transparent,var(--ember),transparent);
+    box-shadow:0 0 18px 2px rgba(255,106,43,.55)}
+  #guide .tri{position:absolute;top:-7px;width:0;height:0;border-top:8px solid transparent;border-bottom:8px solid transparent}
+  #guide .tri.l{left:10px;border-left:12px solid var(--ember)}
+  #guide .tri.r{right:10px;border-right:12px solid var(--ember)}
+  #guide .cam{position:absolute;top:-30px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:700;
+    letter-spacing:1.5px;text-transform:uppercase;color:var(--ember);opacity:.9;transition:opacity .6s;white-space:nowrap}
+  #guide.dim .cam{opacity:0}
+
+  /* top bar */
+  #topbar{position:absolute;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;justify-content:space-between;
+    padding:14px 16px;gap:12px;transition:opacity .3s;background:linear-gradient(180deg,rgba(0,0,0,.6),transparent)}
+  #topbar .hud{font-size:13px;font-weight:700;color:#fff;opacity:.85;font-variant-numeric:tabular-nums}
+  .ghost{padding:10px 16px;border-radius:99px;background:rgba(255,255,255,.1);color:#fff;font-weight:700;font-size:14px;
+    backdrop-filter:blur(6px)}
+  .ghost:active{background:rgba(255,255,255,.22)}
+
+  /* control bar */
+  #controls{position:absolute;left:0;right:0;bottom:0;z-index:20;
+    display:flex;align-items:stretch;justify-content:center;gap:8px;flex-wrap:wrap;
+    padding:14px 12px calc(14px + env(safe-area-inset-bottom));
+    background:linear-gradient(0deg,rgba(0,0,0,.72),transparent);transition:opacity .3s}
+  .cbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    min-width:62px;min-height:58px;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.08);color:#fff}
+  .cbtn .ic{font-size:21px;line-height:1}
+  .cbtn .lb{font-size:11px;font-weight:600;opacity:.85;letter-spacing:.2px}
+  .cbtn:active{background:rgba(255,255,255,.2)}
+  .cbtn.primary{background:linear-gradient(95deg,var(--heat-1),var(--heat-2));color:#1a0f08;min-width:84px}
+  .cbtn.on{background:linear-gradient(95deg,var(--heat-1),var(--heat-2));color:#1a0f08}
+
+  /* faded state (auto-hide) */
+  #prompter.faded #topbar,#prompter.faded #controls{opacity:0;pointer-events:none}
+
+  /* countdown + end */
+  .overlay{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
+    flex-direction:column;gap:10px;background:rgba(0,0,0,.55);text-align:center}
+  #count{font-size:26vh;font-weight:900;color:#fff;line-height:1;
+    background:linear-gradient(95deg,var(--heat-2),var(--heat-1));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .pulse{animation:pulse .9s ease}
+  @keyframes pulse{0%{transform:scale(.4);opacity:0}40%{opacity:1}100%{transform:scale(1.15);opacity:0}}
+  #endHint{display:none}
+  #endHint .big{font-size:clamp(26px,7vw,44px);font-weight:800;color:#fff}
+  #endHint .small{color:var(--muted);font-size:16px}
+  @media(prefers-reduced-motion:reduce){.pulse{animation:none}}
+</style>
+</head>
+<body>
+
+<!-- ===================== TELA INICIAL ===================== -->
+<section id="setup" class="screen active">
+  <div class="wrap">
+    <div class="brand"><span class="mark">PITIZZA</span><span class="sub">Teleprompter</span></div>
+    <p class="tagline">Leia <b>pertinho da câmera</b> e fale ao mesmo tempo. Escolha um roteiro, ajuste a velocidade e grave. 🎬</p>
+
+    <div class="field">
+      <label for="pick">Roteiro</label>
+      <select id="pick"></select>
+    </div>
+
+    <div class="field">
+      <label for="txt">Texto (pode editar à vontade)</label>
+      <textarea id="txt" spellcheck="false" placeholder="Cole aqui o texto que a Jhullye vai ler…"></textarea>
+    </div>
+
+    <div class="settings">
+      <div class="ctl">
+        <div class="row"><span class="name">Velocidade</span><span class="val" id="vSpeed">55</span></div>
+        <input type="range" id="rSpeed" min="20" max="160" step="5" value="55" aria-label="Velocidade de rolagem" />
+      </div>
+      <div class="ctl">
+        <div class="row"><span class="name">Tamanho da letra</span><span class="val" id="vFont">52</span></div>
+        <input type="range" id="rFont" min="30" max="88" step="2" value="52" aria-label="Tamanho da letra" />
+      </div>
+      <div class="ctl">
+        <div class="row"><span class="name">Largura do texto</span><span class="val" id="vWidth">86%</span></div>
+        <input type="range" id="rWidth" min="55" max="96" step="1" value="86" aria-label="Largura do texto" />
+      </div>
+      <div class="ctl">
+        <button class="toggle" id="mirrorToggle" type="button" aria-pressed="false">
+          <span class="name">Espelhar texto</span>
+          <span class="switch" id="mirrorSwitch"></span>
+        </button>
+        <div class="hint">Ligue só se usar vidro de teleprompter. Tablet solto na frente da câmera = deixe <b>desligado</b>.</div>
+      </div>
+      <div class="ctl" style="grid-column:1/-1">
+        <button class="toggle" id="camToggle" type="button" aria-pressed="false">
+          <span class="name">📷 Câmera ao vivo atrás do texto</span>
+          <span class="switch" id="camSwitch"></span>
+        </button>
+        <div class="hint">Mostra a imagem da câmera atrás do roteiro — igual teleprompter profissional. Vai pedir permissão da câmera ao iniciar. Se não rolar, ele volta sozinho pro fundo preto.</div>
+        <div class="chips hidden" id="camWhich">
+          <button class="chip on" type="button" data-face="user">🤳 Frontal</button>
+          <button class="chip" type="button" data-face="environment">📸 Traseira</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="start" id="startBtn" type="button">▶ Iniciar gravação<span class="k">começa com contagem 3 · 2 · 1</span></button>
+
+    <details class="help">
+      <summary>Como usar no tablet / celular</summary>
+      <ol>
+        <li><b>Coloca esse arquivo no aparelho:</b> mande pro seu Google Drive (ou e-mail) e abra o <b>index.html</b> no navegador do tablet. Funciona <b>offline</b> depois de abrir.</li>
+        <li><b>Posicione</b> o tablet logo abaixo/ao lado da lente, bem perto, na altura dos olhos da Jhullye.</li>
+        <li>Ative o <b>Não Perturbe</b> e deixe o brilho alto. A tela <b>não apaga</b> sozinha durante a leitura.</li>
+        <li>Toque na <b>tela do texto</b> a qualquer momento pra <b>pausar/continuar</b>. Os botões somem sozinhos e voltam ao tocar.</li>
+        <li>No notebook dá pra usar o teclado: <b>Espaço</b> pausa, <b>↑/↓</b> velocidade, <b>+/−</b> letra, <b>R</b> reinicia, <b>Esc</b> sai.</li>
+      </ol>
+    </details>
+
+    <div class="foot">PITIZZA · feito por VEX CODE</div>
+  </div>
+</section>
+
+<!-- ===================== PROMPTER ===================== -->
+<section id="prompter" class="screen">
+  <video id="cam" playsinline autoplay muted></video>
+  <div id="scrim"></div>
+  <div id="ppViewport">
+    <div id="ppScroller"><div id="ppText"></div></div>
+  </div>
+
+  <div id="guide">
+    <span class="cam">↑ câmera aqui ↑</span>
+    <span class="tri l"></span><span class="tri r"></span>
+    <div class="bar"></div>
+  </div>
+
+  <div id="topbar">
+    <button class="ghost" id="exitBtn" type="button">✕ Sair</button>
+    <span class="hud" id="hud">55 px/s</span>
+    <button class="ghost" id="fsBtn" type="button">⤢ Tela cheia</button>
+  </div>
+
+  <div id="controls">
+    <button class="cbtn" id="slowBtn" type="button"><span class="ic">🐢</span><span class="lb">− veloc.</span></button>
+    <button class="cbtn primary" id="playBtn" type="button"><span class="ic" id="playIc">⏸</span><span class="lb" id="playLb">Pausar</span></button>
+    <button class="cbtn" id="fastBtn" type="button"><span class="ic">🐇</span><span class="lb">+ veloc.</span></button>
+    <button class="cbtn" id="restartBtn" type="button"><span class="ic">↺</span><span class="lb">Reiniciar</span></button>
+    <button class="cbtn" id="fontDownBtn" type="button"><span class="ic">A−</span><span class="lb">menor</span></button>
+    <button class="cbtn" id="fontUpBtn" type="button"><span class="ic">A+</span><span class="lb">maior</span></button>
+    <button class="cbtn" id="mirrorBtn2" type="button"><span class="ic">⇋</span><span class="lb">Espelhar</span></button>
+    <button class="cbtn" id="camBtn" type="button"><span class="ic">📷</span><span class="lb">Câmera</span></button>
+    <button class="cbtn" id="camFlipBtn" type="button"><span class="ic">🔄</span><span class="lb">Virar</span></button>
+  </div>
+
+  <div class="overlay" id="countOverlay"><div id="count">3</div></div>
+  <div class="overlay" id="endHint">
+    <div class="big">🍕 Fim do roteiro</div>
+    <div class="small">Toque em ↺ Reiniciar ou ✕ Sair</div>
+  </div>
+</section>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- ROTEIROS (texto falado, limpo) ---------- */
+  const B = "\n\n"; // separador de blocos (pausa natural de leitura)
+  const SCRIPTS = [
+    {id:"A", grp:"⭐ Principais", title:"A · Não vou te mostrar (favorito)", text:
+`Olha... eu PODIA te mostrar a pizza que tá saindo do forno agora. Mas adivinha? NÃO VOU.`+B+
+`Hoje a PITIZZA tá abrindo as portas — e esse cheiro que tá rolando aqui dentro… eu juro que queria que você sentisse aí, mas a tecnologia ainda não deixa, né?`+B+
+`O trato é o seguinte: a estrela do dia — a nossa pizza — você só descobre de um jeito: pedindo a sua. Sem filtro, sem photoshop. Só sabor de verdade chegando quentinho aí na sua casa.`+B+
+`E porque hoje é dia de festa: toda pizza que você pedir hoje vem com um refri gelado por nossa conta! Bora? É só pedir no app ou WhatsApp que a gente leva voando — ou passa aqui e pega no balcão. A partir das 17h, todo dia. Corre, que pizza boa não espera!`},
+
+    {id:"B", grp:"⭐ Principais", title:"B · É HOJE!", text:
+`Para tudo! Respira… porque o dia que você tava esperando É HOJE!`+B+
+`A PITIZZA finalmente abriu! E eu tô aqui dentro, no meio dessa loucura gostosa, pra te avisar uma coisa: pizza, no vídeo, a gente não mostra não. Pizza boa a gente PROVA.`+B+
+`Pode procurar o vídeo inteiro… você não vai ver nenhuma fatia. É de propósito! Porque eu quero ver a sua cara quando você abrir a caixa e der a primeira mordida na sua.`+B+
+`E pra comemorar a inauguração: cada pizza pedida hoje ganha um refri gelado, de graça! Marca aquele amigo que vive dizendo que tá com fome. Pede no app ou WhatsApp que chega voando, ou busca aqui no balcão — todo dia, a partir das 17h, com o forno quentinho!`},
+
+    {id:"C", grp:"⭐ Principais", title:"C · Tour sem a estrela", text:
+`Seja muito bem-vindo à PITIZZA! Deixa eu te mostrar tudo aqui… ó, menos uma coisinha.`+B+
+`Olha que lugar lindo! Forno aceso, balcão pronto pra retirada, equipe afiada, aquele cheirinho de pizzaria de verdade…`+B+
+`Aaah, você quer ver a pizza, né? Que pena! Essa parte é surpresa. A pizza da PITIZZA é tipo final de série: você precisa vir ao vivo pra não tomar spoiler.`+B+
+`Hoje é a nossa inauguração e tem presente: todo pedido de hoje leva um refri gelado de brinde! Então já sabe — salva esse vídeo, chama a galera e faz o pedido. A gente leva até você ou você busca aqui no balcão, todo dia das 17h à meia-noite. Tô te esperando!`},
+
+    {id:"04", grp:"🔥 Teaser", title:"04 · Vídeo com cheiro", text:
+`Sério, eu queria muito que esse vídeo tivesse cheiro.`+B+
+`Porque o que tá saindo do nosso forno agora… não dá pra explicar. Tem que sentir. E sentir, aqui, é mordendo.`+B+
+`Hoje é inauguração e tem mimo: refri grátis em toda pizza! Faz teu pedido no app ou WhatsApp — a gente entrega ou você pega no balcão.`},
+
+    {id:"05", grp:"🔥 Teaser", title:"05 · A confissão", text:
+`Tá, vou confessar: eu tô morrendo de vontade de te mostrar essa pizza.`+B+
+`Mas combinei comigo mesma que não mostro. A estrela da PITIZZA é surpresa — e surpresa boa a gente vive, não assiste.`+B+
+`Vem viver hoje: inauguração com refri grátis em cada pizza! Pede no app ou WhatsApp ou passa no balcão.`},
+
+    {id:"06", grp:"🔥 Teaser", title:"06 · Foto não mata fome", text:
+`Vou ser sincera: foto de pizza não mata a fome de ninguém.`+B+
+`Por isso eu nem vou te mostrar a nossa. O que mata a fome é pedir. E hoje a PITIZZA tá inaugurando!`+B+
+`Com refri grátis em cada pizza. Resolve essa fome agora: app, WhatsApp ou balcão.`},
+
+    {id:"07", grp:"🔥 Teaser", title:"07 · A promessa", text:
+`Eu não vou te mostrar a pizza. Mas vou te fazer uma promessa.`+B+
+`A primeira mordida na PITIZZA vai te fazer perguntar por que você não pediu antes. Pode anotar.`+B+
+`E hoje, dia de inauguração, ainda tem refri grátis em toda pizza. Cobra a promessa: app, WhatsApp ou balcão!`},
+
+    {id:"08", grp:"🔥 Teaser", title:"08 · Não é sobre pizza", text:
+`Esse vídeo não é sobre pizza. Tá, é todo sobre pizza.`+B+
+`Hoje a PITIZZA abriu as portas, e eu não ia perder a chance de te chamar pra fazer parte do nosso primeiro dia.`+B+
+`Comemora com a gente: refri grátis em toda pizza hoje! É só pedir no app ou WhatsApp ou buscar no balcão.`},
+
+    {id:"09", grp:"🎉 Energia", title:"09 · Abriu agora (17h)", text:
+`17h em ponto. Sabe o que isso significa? A PITIZZA. Acabou. De abrir!`+B+
+`Primeiro dia, forno no talo, equipe vibrando — e eu aqui pra te dar a notícia em primeira mão.`+B+
+`Inaugurou com presente: toda pizza hoje vem com um refri gelado de brinde. Pede no app ou WhatsApp ou busca no balcão, das 17h à meia-noite. Bora?!`},
+
+    {id:"10", grp:"🎉 Energia", title:"10 · FOMO", text:
+`Enquanto você assiste isso, já tem gente pedindo a primeira PITIZZA da história.`+B+
+`É hoje que a gente abriu, e o pessoal já descobriu. Você não vai ficar de fora, né?`+B+
+`Garante a tua com refri grátis de inauguração — app, WhatsApp ou balcão, das 17h à meia-noite. Corre!`},
+
+    {id:"11", grp:"🎉 Energia", title:"11 · Bastidor explodindo", text:
+`Gente, o telefone não para, o forno tá a mil… e isso é só o começo!`+B+
+`É a inauguração da PITIZZA e a casa tá explodindo de gente com fome. Tô amando cada segundo.`+B+
+`Entra nessa: pizza hoje vem com refri grátis. App, WhatsApp ou balcão, das 17h à meia-noite!`},
+
+    {id:"12", grp:"🎉 Energia", title:"12 · Bordão PI-TI-ZZA", text:
+`Repete comigo: PI-TI-ZZA! Decora esse nome porque ele vai virar seu fim de semana.`+B+
+`A gente abriu hoje e veio pra ficar — pizza de verdade, do jeitinho que você ama.`+B+
+`Festa de inauguração: refri grátis em cada pizza. Pede no app ou WhatsApp ou pega no balcão!`},
+
+    {id:"13", grp:"🎉 Energia", title:"13 · Sonho que virou real", text:
+`Sabe aquela ideia meio maluca de abrir uma pizzaria? Pois é… hoje ela virou real.`+B+
+`A PITIZZA tá de portas abertas e eu tô aqui, no meio dessa correria gostosa, te chamando pra comemorar.`+B+
+`E comemoração que se preze tem presente: refri grátis em toda pizza hoje! App, WhatsApp ou balcão.`},
+
+    {id:"14", grp:"🤝 Convite", title:"14 · Convidado de honra", text:
+`Oi! Senta aí que hoje você é nosso convidado de honra.`+B+
+`É a inauguração da PITIZZA e a casa tá em festa — forno aceso, equipe pronta, e um cheirinho que eu nem consigo descrever.`+B+
+`Presente de anfitriã: pizza hoje vem com refri grátis. Aceita? App, WhatsApp ou balcão, das 17h à meia-noite.`},
+
+    {id:"15", grp:"🤝 Convite", title:"15 · POV: o celular apita", text:
+`Imagina só: fim de noite, fome batendo… e o celular apita: sua PITIZZA saiu pra entrega.`+B+
+`Pois é, isso agora é real. A gente abriu hoje e tá pronto pra fazer essa cena acontecer aí na tua casa.`+B+
+`E de inauguração: cada pizza com um refri por nossa conta. Salva esse vídeo e pede a tua hoje!`},
+
+    {id:"16", grp:"🤝 Convite", title:"16 · Junta a galera", text:
+`Junta a família, chama a galera e adivinha quem vai cuidar do jantar de hoje?`+B+
+`Isso mesmo: a gente! A PITIZZA abriu e tá pronta pra ser a estrela da sua mesa — mesmo sem aparecer nesse vídeo.`+B+
+`Pedido de inauguração ganha refri grátis. Faz o teu no app ou WhatsApp ou busca no balcão!`},
+
+    {id:"17", grp:"🤝 Convite", title:"17 · Friozinho batendo", text:
+`Noite caindo, friozinho batendo… Você já sabe onde isso vai dar, né?`+B+
+`Exato: na pizza quentinha. E a PITIZZA escolheu hoje pra abrir e te aquecer.`+B+
+`De inauguração, cada pizza com refri grátis. Pede do sofá pelo app ou WhatsApp ou passa no balcão.`},
+
+    {id:"18", grp:"😂 Humor", title:"18 · Desafio da fome", text:
+`Aposto que você não assiste esse vídeo até o fim sem ficar com fome.`+B+
+`Pois é… a PITIZZA abriu hoje e eu tô aqui justamente pra mexer com você.`+B+
+`Ganhei a aposta? Resolve isso agora: pizza com refri grátis de inauguração, a partir das 17h. App, WhatsApp ou balcão!`},
+
+    {id:"19", grp:"😂 Humor", title:"19 · Alerta nacional", text:
+`Alerta: a partir de hoje, a sua comida saudável de segunda corre sério risco.`+B+
+`Motivo? A PITIZZA acabou de abrir. E resistir vai ficar bem difícil.`+B+
+`Pra piorar, no melhor sentido: refri grátis em cada pizza hoje. Se rende? App, WhatsApp ou balcão.`},
+
+    {id:"20", grp:"😂 Humor", title:"20 · 3 motivos", text:
+`Três motivos pra pedir uma PITIZZA hoje. Anota!`+B+
+`Um: a gente acabou de inaugurar. Dois: toda pizza vem com refri grátis. Três… o três você descobre na primeira mordida.`+B+
+`Então já sabe: app, WhatsApp ou balcão, das 17h à meia-noite. Corre que o refri é só hoje!`},
+
+    {id:"21", grp:"😂 Humor", title:"21 · Responde rápido", text:
+`Responde rápido nos comentários: calabresa ou quatro queijos?`+B+
+`Seja qual for a sua resposta, ela tá te esperando aqui na PITIZZA — que, aliás, abriu hoje!`+B+
+`E todo pedido de inauguração vem com refri grátis. Comenta, pede no app ou WhatsApp e bora!`},
+
+    {id:"22", grp:"😂 Humor", title:"22 · Fome de fim de noite", text:
+`Qual a primeira coisa que vem na sua cabeça quando bate aquela fome de fim de noite?`+B+
+`Se você pensou em pizza… que coincidência boa, porque a PITIZZA abriu hoje.`+B+
+`E pra estrear, todo pedido leva refri grátis. Manda mensagem no app ou WhatsApp ou vem buscar no balcão!`},
+
+    {id:"23", grp:"😂 Humor", title:"23 · Direto ao ponto", text:
+`Chega de enrolação. Três coisas: a PITIZZA abriu, tem refri grátis em toda pizza, e o pedido é rapidinho.`+B+
+`Sem mostrar a pizza mesmo — porque a melhor parte é você descobrir.`+B+
+`Pede agora no app ou WhatsApp ou passa no balcão. Das 17h à meia-noite, todo dia. Te espero!`},
+  ];
+
+  /* ---------- elementos ---------- */
+  const $ = (id)=>document.getElementById(id);
+  const setup=$("setup"), prompter=$("prompter");
+  const pick=$("pick"), txt=$("txt");
+  const rSpeed=$("rSpeed"), rFont=$("rFont"), rWidth=$("rWidth");
+  const vSpeed=$("vSpeed"), vFont=$("vFont"), vWidth=$("vWidth");
+  const mirrorSwitch=$("mirrorSwitch"), mirrorToggle=$("mirrorToggle");
+  const ppText=$("ppText"), ppScroller=$("ppScroller"), guide=$("guide");
+  const hud=$("hud"), playIc=$("playIc"), playLb=$("playLb");
+  const countOverlay=$("countOverlay"), count=$("count"), endHint=$("endHint");
+  const cam=$("cam"), scrim=$("scrim"), camToggle=$("camToggle"), camSwitch=$("camSwitch"), camWhich=$("camWhich");
+
+  /* ---------- estado ---------- */
+  let speed=55, font=52, width=86, mirror=false;
+  let camOn=false, facing="user", stream=null;
+  let pos=0, running=false, rafId=null, lastT=0, maxPos=0, wakeLock=null;
+  let hideTimer=null;
+
+  /* ---------- persistência ---------- */
+  const KEY="pitizza_prompter_v1";
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify({speed,font,width,mirror,camOn,facing,text:txt.value,pick:pick.value})); }catch(e){} }
+  function load(){ try{ return JSON.parse(localStorage.getItem(KEY)||"null"); }catch(e){ return null; } }
+
+  /* ---------- montar o seletor ---------- */
+  (function buildSelect(){
+    const groups={};
+    SCRIPTS.forEach(s=>{ (groups[s.grp]=groups[s.grp]||[]).push(s); });
+    Object.keys(groups).forEach(g=>{
+      const og=document.createElement("optgroup"); og.label=g;
+      groups[g].forEach(s=>{ const o=document.createElement("option"); o.value=s.id; o.textContent=s.title; og.appendChild(o); });
+      pick.appendChild(og);
+    });
+    const free=document.createElement("option"); free.value="__free"; free.textContent="✍️ Texto livre (cole o seu)";
+    pick.appendChild(free);
+  })();
+
+  function scriptById(id){ return SCRIPTS.find(s=>s.id===id); }
+
+  /* ---------- aplicar settings na UI ---------- */
+  function reflect(){
+    vSpeed.textContent=speed; rSpeed.value=speed;
+    vFont.textContent=font;  rFont.value=font;
+    vWidth.textContent=width+"%"; rWidth.value=width;
+    mirrorSwitch.classList.toggle("on",mirror);
+    mirrorToggle.setAttribute("aria-pressed",mirror?"true":"false");
+    ppText.style.fontSize=font+"px";
+    ppText.style.maxWidth=width+"%";
+    ppText.classList.toggle("mirror",mirror);
+    camSwitch.classList.toggle("on",camOn);
+    camToggle.setAttribute("aria-pressed",camOn?"true":"false");
+    camWhich.classList.toggle("hidden",!camOn);
+    camWhich.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c.dataset.face===facing));
+    var _cb=document.getElementById("camBtn"); if(_cb) _cb.classList.toggle("on",camOn);
+    cam.classList.toggle("flip",facing==="user");
+    hud.textContent=speed+" px/s";
+  }
+
+  /* ---------- restaurar ---------- */
+  (function init(){
+    const st=load();
+    if(st){
+      speed=+st.speed||55; font=+st.font||52; width=+st.width||86; mirror=!!st.mirror;
+      camOn=!!st.camOn; facing=st.facing==="environment"?"environment":"user";
+      if(st.pick && (st.pick==="__free" || scriptById(st.pick))){ pick.value=st.pick; }
+      if(st.pick==="__free" && st.text!=null){ txt.value=st.text; }
+      else { const s=scriptById(pick.value||"A"); txt.value=s?s.text:(st.text||""); }
+    } else {
+      pick.value="A"; txt.value=scriptById("A").text;
+    }
+    if(!txt.value){ pick.value="A"; txt.value=scriptById("A").text; }
+    reflect();
+  })();
+
+  /* ---------- listeners da tela inicial ---------- */
+  pick.addEventListener("change",()=>{
+    if(pick.value==="__free"){ txt.focus(); }
+    else { const s=scriptById(pick.value); if(s){ txt.value=s.text; } }
+    save();
+  });
+  txt.addEventListener("input",()=>{ if(pick.value!=="__free"){ pick.value="__free"; } save(); });
+  rSpeed.addEventListener("input",()=>{ speed=+rSpeed.value; reflect(); save(); });
+  rFont.addEventListener("input",()=>{ font=+rFont.value; reflect(); save(); });
+  rWidth.addEventListener("input",()=>{ width=+rWidth.value; reflect(); save(); });
+  mirrorToggle.addEventListener("click",()=>{ mirror=!mirror; reflect(); save(); });
+  camToggle.addEventListener("click",()=>{ camOn=!camOn; reflect(); save(); });
+  camWhich.addEventListener("click",(e)=>{ const c=e.target.closest(".chip"); if(!c) return; facing=c.dataset.face; reflect(); save(); if(camOn && prompter.classList.contains("active")) restartCamera(); });
+
+  /* ---------- wake lock (manter tela acesa) ---------- */
+  async function requestWake(){ try{ if("wakeLock" in navigator){ wakeLock=await navigator.wakeLock.request("screen"); } }catch(e){} }
+  function releaseWake(){ try{ if(wakeLock){ wakeLock.release(); wakeLock=null; } }catch(e){} }
+
+  /* ---------- câmera ao vivo de fundo ---------- */
+  async function startCamera(){
+    if(!camOn) return;
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      camFail("Esse navegador não libera a câmera aqui. Tente o Chrome, ou abra via HTTPS/localhost."); return;
+    }
+    try{
+      stopCamera();
+      stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode: facing }, audio:false });
+      cam.srcObject=stream; cam.classList.add("on"); scrim.classList.add("on"); cam.classList.toggle("flip",facing==="user");
+      try{ await cam.play(); }catch(e){}
+    }catch(err){
+      camFail("Não consegui ligar a câmera ("+((err&&err.name)||"erro")+"). Permita o acesso ou siga com o fundo preto.");
+    }
+  }
+  function stopCamera(){ if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; } cam.srcObject=null; cam.classList.remove("on"); scrim.classList.remove("on"); }
+  function restartCamera(){ if(camOn) startCamera(); }
+  function camFail(msg){ camOn=false; stopCamera(); reflect(); save(); showControls(true); alert(msg); }
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && prompter.classList.contains("active") && running){ requestWake(); } });
+
+  /* ---------- fullscreen ---------- */
+  function enterFs(){ const el=document.documentElement; (el.requestFullscreen||el.webkitRequestFullscreen||function(){}).call(el); }
+  function exitFs(){ if(document.fullscreenElement||document.webkitFullscreenElement){ (document.exitFullscreen||document.webkitExitFullscreen||function(){}).call(document); } }
+
+  /* ---------- iniciar prompter ---------- */
+  $("startBtn").addEventListener("click",start);
+  function start(){
+    const content=(txt.value||"").trim();
+    if(!content){ alert("Cole ou escolha um roteiro primeiro 🙂"); return; }
+    ppText.textContent=content;
+    reflect();
+    setup.classList.remove("active");
+    prompter.classList.add("active");
+    enterFs(); requestWake(); startCamera();
+    // reset
+    pos=0; applyPos();
+    recalcMax();
+    guide.classList.remove("dim");
+    endHint.style.display="none";
+    showControls(true);
+    runCountdown(()=>{ guide.classList.add("dim"); play(); });
+  }
+
+  function recalcMax(){
+    // até a última linha passar bem acima do guia
+    maxPos = Math.max(0, ppText.scrollHeight - window.innerHeight*0.42);
+  }
+  window.addEventListener("resize",()=>{ if(prompter.classList.contains("active")){ reflect(); recalcMax(); } });
+
+  /* ---------- contagem 3-2-1 ---------- */
+  function runCountdown(cb){
+    let n=3;
+    countOverlay.style.display="flex";
+    const tick=()=>{
+      if(n<=0){ countOverlay.style.display="none"; cb(); return; }
+      count.textContent = n===0?"🍕":n;
+      count.classList.remove("pulse"); void count.offsetWidth; count.classList.add("pulse");
+      n--; setTimeout(tick,800);
+    };
+    tick();
+  }
+
+  /* ---------- loop de rolagem ---------- */
+  function applyPos(){ ppScroller.style.transform="translateY("+(-pos)+"px)"; }
+  function frame(t){
+    if(!running) return;
+    if(!lastT) lastT=t;
+    const dt=(t-lastT)/1000; lastT=t;
+    pos += speed*dt;
+    if(pos>=maxPos){ pos=maxPos; applyPos(); finish(); return; }
+    applyPos();
+    rafId=requestAnimationFrame(frame);
+  }
+  function play(){ if(running) return; running=true; lastT=0; setPlayUI(true); rafId=requestAnimationFrame(frame); scheduleHide(); }
+  function pause(){ running=false; if(rafId) cancelAnimationFrame(rafId); rafId=null; setPlayUI(false); showControls(true); }
+  function toggle(){ running?pause():play(); }
+  function finish(){ pause(); guide.classList.remove("dim"); endHint.style.display="flex"; showControls(true); }
+  function restart(){ pos=0; applyPos(); recalcMax(); endHint.style.display="none"; guide.classList.remove("dim"); if(!running){ runCountdown(()=>{guide.classList.add("dim");play();}); } }
+
+  function setPlayUI(on){ playIc.textContent=on?"⏸":"▶"; playLb.textContent=on?"Pausar":"Tocar"; }
+
+  /* ---------- auto-hide dos controles ---------- */
+  function showControls(force){ prompter.classList.remove("faded"); if(hideTimer) clearTimeout(hideTimer); if(running){ scheduleHide(); } }
+  function scheduleHide(){ if(hideTimer) clearTimeout(hideTimer); hideTimer=setTimeout(()=>{ if(running) prompter.classList.add("faded"); },2600); }
+
+  /* ---------- tocar na tela = pausa/continua ---------- */
+  $("ppViewport").addEventListener("click",()=>{
+    if(prompter.classList.contains("faded")){ showControls(true); return; }
+    toggle();
+  });
+
+  /* ---------- botões do prompter ---------- */
+  $("playBtn").addEventListener("click",(e)=>{ e.stopPropagation(); toggle(); });
+  $("slowBtn").addEventListener("click",(e)=>{ e.stopPropagation(); setSpeed(-5); });
+  $("fastBtn").addEventListener("click",(e)=>{ e.stopPropagation(); setSpeed(+5); });
+  $("restartBtn").addEventListener("click",(e)=>{ e.stopPropagation(); restart(); });
+  $("fontDownBtn").addEventListener("click",(e)=>{ e.stopPropagation(); setFont(-3); });
+  $("fontUpBtn").addEventListener("click",(e)=>{ e.stopPropagation(); setFont(+3); });
+  $("mirrorBtn2").addEventListener("click",(e)=>{ e.stopPropagation(); mirror=!mirror; reflect(); save(); $("mirrorBtn2").classList.toggle("on",mirror); showControls(true); });
+  $("camBtn").addEventListener("click",(e)=>{ e.stopPropagation(); camOn=!camOn; reflect(); save(); if(camOn){ startCamera(); } else { stopCamera(); } showControls(true); });
+  $("camFlipBtn").addEventListener("click",(e)=>{ e.stopPropagation(); facing = facing==="user"?"environment":"user"; reflect(); save(); restartCamera(); showControls(true); });
+  $("fsBtn").addEventListener("click",(e)=>{ e.stopPropagation(); if(document.fullscreenElement){exitFs();}else{enterFs();} });
+  $("exitBtn").addEventListener("click",(e)=>{ e.stopPropagation(); exitPrompter(); });
+
+  function setSpeed(d){ speed=Math.min(160,Math.max(20,speed+d)); reflect(); save(); showControls(true); }
+  function setFont(d){ font=Math.min(88,Math.max(30,font+d)); reflect(); recalcMax(); save(); showControls(true); }
+
+  function exitPrompter(){
+    pause(); releaseWake(); stopCamera(); exitFs();
+    prompter.classList.remove("active","faded");
+    setup.classList.add("active");
+    $("mirrorBtn2").classList.toggle("on",mirror);
+  }
+
+  /* ---------- teclado (notebook) ---------- */
+  document.addEventListener("keydown",(e)=>{
+    if(!prompter.classList.contains("active")) return;
+    switch(e.key){
+      case " ": case "Spacebar": e.preventDefault(); toggle(); break;
+      case "ArrowUp": e.preventDefault(); setSpeed(+5); break;
+      case "ArrowDown": e.preventDefault(); setSpeed(-5); break;
+      case "+": case "=": setFont(+3); break;
+      case "-": case "_": setFont(-3); break;
+      case "r": case "R": restart(); break;
+      case "m": case "M": mirror=!mirror; reflect(); save(); $("mirrorBtn2").classList.toggle("on",mirror); break;
+      case "f": case "F": if(document.fullscreenElement){exitFs();}else{enterFs();} break;
+      case "Escape": case "q": case "Q": exitPrompter(); break;
+    }
+  });
+})();
+</script>
+</body>
+</html>
